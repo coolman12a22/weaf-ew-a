@@ -1,0 +1,17 @@
+{
+  "name": "circut-online",
+  "version": "2.0.0",
+  "description": "CIRCUT online multiplayer server (authoritative, jsdom-backed rule checks)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "jsdom": "^24.1.0",
+    "ws": "^8.18.0"
+  }
+}

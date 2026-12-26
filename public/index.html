@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIRCUT</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px; min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(circle at top, #162234 0%, #0b1119 70%); color: #e6edf3;
+    display: grid; grid-template-columns: 270px auto 270px; gap: 20px;
+    justify-content: center; align-items: start;
+  }
+  @media (max-width: 1000px) { body { grid-template-columns: 1fr; } }
+
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .center { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 4px; }
+  .sub { color: #8b9bb0; font-size: 13px; }
+  .ico { display: inline-flex; vertical-align: middle; }
+  .ico svg { width: 22px; height: 22px; }
+
+  .roomBar {
+    width: 100%; max-width: 560px; display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between; align-items: center;
+    background: #152030; border: 1px solid #22324a; border-radius: 10px; padding: 8px 12px; font-size: 13px;
+  }
+  .roomBar .code { font-family: ui-monospace, Menlo, monospace; color: #7cc0ff; font-weight: 700; letter-spacing: 1px; }
+  .roomBar .chip { background: #1b2634; padding: 3px 8px; border-radius: 999px; color: #cbd5e1; }
+  .roomBar button { background: transparent; border: 1px solid #334; color: #cbd5e1; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+
+  #board {
+    display: grid; grid-template-columns: repeat(9, 56px); gap: 14px;
+    background: #0e1722; padding: 12px; border-radius: 14px;
+    box-shadow: 0 10px 40px #0008, inset 0 0 0 1px #1d2a3c;
+  }
+  .tile {
+    width: 56px; height: 56px; background: linear-gradient(160deg, #1d2a3b, #17212f); border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: default; border: 2px solid #26354b; position: relative;
+    transition: transform .12s, background .15s, box-shadow .2s, border-color .15s;
+  }
+  .tile:hover { transform: translateY(-1px); }
+  .tile svg { width: 28px; height: 28px; }
+  .tile.p0 { border-color: #3aa0ff; color: #7cc0ff; }
+  .tile.p1 { border-color: #ff6b6b; color: #ff9a9a; }
+  .tile.p2 { border-color: #fbbf24; color: #fde68a; }
+  .tile.valid { background: #1f4030; border-color: #4ade80; cursor: pointer; animation: pulse 1.4s infinite; }
+  .tile.valid:hover { background: #2a5a42; }
+  .tile.target { background: #4a1d24; border-color: #f87171; cursor: pointer; animation: pulse 1.4s infinite; }
+  .tile.target:hover { background: #6b2a33; }
+  .tile.unpowered { opacity: .4; }
+  .tile.powered { box-shadow: 0 0 12px #facc15; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 #4ade8066; } 50% { box-shadow: 0 0 0 4px #4ade8000; } }
+  .tile .badge { position: absolute; font-size: 10px; font-weight: 700; color: #cbd5e1; line-height: 1; }
+  .tile .cdbadge { right: 3px; bottom: 3px; }
+  .tile .chbadge { left: 3px; bottom: 3px; color: #facc15; }
+  .tile .offbadge { left: 3px; top: 3px; color: #f87171; }
+
+  .card { background: #152030; border-radius: 12px; padding: 14px; border: 1px solid #1d2a3c; }
+  .card h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #8b9bb0; }
+  .status-row { display: flex; justify-content: space-between; font-size: 14px; margin: 3px 0; gap: 8px; }
+  .energy-big { font-size: 34px; font-weight: 700; color: #facc15; display: flex; align-items: center; gap: 8px; }
+  .energy-big svg { width: 28px; height: 28px; }
+  .turn-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .turn-badge.p0 { background: #3aa0ff33; color: #7cc0ff; }
+  .turn-badge.p1 { background: #ff6b6b33; color: #ff9a9a; }
+  .turn-badge.p2 { background: #fbbf2433; color: #fde68a; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.p0 { background: #3aa0ff; } .dot.p1 { background: #ff6b6b; } .dot.p2 { background: #fbbf24; }
+  .current { background: #1b2634; border-radius: 8px; padding: 4px 6px; margin: 0 -6px; }
+
+  .row-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 10px; margin-bottom: 6px; border-radius: 8px;
+    background: #1b2634; border: 2px solid transparent; font-size: 14px; transition: background .15s, border-color .15s;
+  }
+  .row-item.clickable { cursor: pointer; }
+  .row-item.clickable:hover { background: #22324a; }
+  .row-item.selected { border-color: #4ade80; }
+  .row-item.targeting { border-color: #f87171; }
+  .row-item.disabled { opacity: .4; cursor: not-allowed; }
+  .row-item .name { display: flex; align-items: center; gap: 8px; }
+  .row-item .meta { font-size: 12px; color: #8b9bb0; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .row-item .meta svg { width: 14px; height: 14px; }
+  .row-item .desc { font-size: 11px; color: #8b9bb0; }
+  .mini-btn {
+    padding: 4px 8px; border: none; border-radius: 6px; background: #3aa0ff; color: #fff;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .mini-btn:disabled { background: #334155; cursor: not-allowed; color: #94a3b8; }
+
+  button.main {
+    width: 100%; padding: 12px; border: none; border-radius: 8px;
+    background: linear-gradient(180deg, #4ab0ff, #2b86e0); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 14px #2b86e055;
+  }
+  button.main:hover { filter: brightness(1.1); }
+  button.ghost {
+    width: 100%; padding: 8px; border: 1px solid #334; border-radius: 8px;
+    background: transparent; color: #cbd5e1; cursor: pointer; font-size: 13px; margin-top: 6px;
+  }
+  button.ghost:hover { background: #1b2634; }
+  #log { font-size: 12px; color: #9fb0c4; max-height: 260px; overflow-y: auto; line-height: 1.5; }
+
+  #overlay {
+    position: fixed; inset: 0; background: #050a10cc; display: none;
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  #overlay .box { background: #152030; padding: 28px; border-radius: 14px; min-width: 320px; text-align: center; border: 1px solid #22324a; }
+  #overlay h2 { margin-top: 0; letter-spacing: 2px; }
+  .choice-row { display: flex; gap: 10px; margin: 14px 0; }
+  .choice-row button {
+    flex: 1; padding: 12px; border-radius: 8px; border: 2px solid #334; background: #1b2634; color: #e6edf3; cursor: pointer; font-weight: 700;
+  }
+  .choice-row button.on { border-color: #4ade80; background: #1f4030; }
+  .code-box { font-family: ui-monospace, Menlo, monospace; font-size: 18px; letter-spacing: 2px; color: #7cc0ff; margin: 8px 0 4px; }
+
+  /* Clarity features */
+  #boardWrap { position: relative; width: 640px; }
+  #links { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+  .mark { position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; }
+  .mark.inline { position: static; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: middle; }
+  #tip {
+    position: fixed; display: none; pointer-events: none; z-index: 20; max-width: 240px;
+    background: #0b1119; border: 1px solid #334; border-radius: 8px; padding: 8px 10px;
+    font-size: 12px; line-height: 1.5; color: #cbd5e1; box-shadow: 0 6px 20px #0009;
+  }
+  #tip b { color: #e6edf3; }
+  #overlay .box p { text-align: left; font-size: 14px; line-height: 1.5; color: #cbd5e1; margin: 8px 0; }
+  .sum-note { color: #8b9bb0; font-size: 12px; margin-bottom: 10px; }
+  @media (max-width: 700px) {
+    body { padding: 10px; gap: 12px; }
+    .center { order: -1; }
+    #boardWrap { zoom: 0.56; }
+    .roomBar { font-size: 12px; }
+    .side { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="card">
+    <h2>Round</h2>
+    <div class="status-row"><span>Round</span><strong id="roundNum">1 / 15</strong></div>
+    <div style="margin-top:8px"><span id="turnBadge" class="turn-badge p0">Player 1's turn</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Energy</h2>
+    <div class="energy-big"><span id="bolt1"></span><span id="energy">10</span></div>
+    <div class="status-row"><span>Stored in batteries</span><span id="stored">0</span></div>
+    <div class="status-row"><span>Produced / round</span><span id="prod">0</span></div>
+    <div class="status-row"><span>Used / round</span><span id="use">0</span></div>
+    <div class="status-row"><span>Upkeep (extra appliances)</span><span id="upkeep">0</span></div>
+    <div class="status-row"><span>Territory / round</span><span id="terr">0</span></div>
+    <div class="status-row"><span>Score</span><strong id="score">0</strong></div>
+  </div>
+
+  <div class="card">
+    <h2>Players</h2>
+    <div id="players"></div>
+  </div>
+
+  <div class="card">
+    <h2>Shop</h2>
+    <div id="shop"></div>
+  </div>
+</aside>
+
+<main class="center">
+  <h1>CIRCUT</h1>
+  <div class="roomBar" id="roomBar"></div>
+  <div id="boardWrap"><div id="board"></div><svg id="links" width="640" height="640" viewBox="0 0 640 640"></svg></div>
+  <div class="sub" id="shopHint" style="text-align:center; max-width:560px; min-height:18px"></div>
+</main>
+
+<aside class="side">
+  <div class="card">
+    <h2>Special cards</h2>
+    <div id="cards"></div>
+  </div>
+
+  <div class="card">
+    <h2>Source abilities</h2>
+    <div id="abilities"></div>
+  </div>
+
+  <div class="card">
+    <button class="main" id="endTurn">End turn</button>
+    <button class="ghost" id="undo">Undo last action</button>
+    <button class="ghost" id="mute">Sound: on</button>
+    <button class="ghost" id="newGame">Menu</button>
+  </div>
+
+  <div class="card">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+</aside>
+
+<div id="tip"></div>
+<div id="overlay">
+  <div class="box" id="overlayBox"></div>
+</div>
+
+<script>
+const N = 9;
+const MAX_ROUNDS = 15;
+const UPKEEP_FREE_APPLIANCES = 4;
+const BATTERY_CAP = 5;
+const HUB_SPOTS = [10, 70, 16];     // row1,col1 / row7,col7 / row1,col7
+const OWNER_CLASS = ['p0', 'p1', 'p2'];
+const OWNER_NAME = ['Player 1', 'Player 2', 'Player 3'];
+
+// Line symbols: 24x24 grid, drawn with currentColor strokes.
+function svg(inner) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+const SYM = {
+  bolt:     svg('<polyline points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/>'),
+  hub:      svg('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>'),
+  wire:     svg('<path d="M2 12 H8 M16 12 H22"/><circle cx="12" cy="12" r="4"/>'),
+  adaptor:  svg('<circle cx="12" cy="12" r="2.5"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="5" y1="5" x2="8" y2="8"/><line x1="16" y1="16" x2="19" y2="19"/><line x1="19" y1="5" x2="16" y2="8"/><line x1="5" y1="19" x2="8" y2="16"/>'),
+  battery:  svg('<rect x="2" y="7" width="17" height="10" rx="1.5"/><line x1="22" y1="10.5" x2="22" y2="13.5"/><rect x="5" y="10" width="7" height="4" rx="0.5"/>'),
+  solar:    svg('<rect x="3" y="6" width="18" height="11" rx="1"/><line x1="9" y1="6" x2="9" y2="17"/><line x1="15" y1="6" x2="15" y2="17"/><line x1="3" y1="11.5" x2="21" y2="11.5"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="17" x2="12" y2="20"/>'),
+  wind:     svg('<circle cx="12" cy="10" r="1.5"/><path d="M12 10 C12 6 12 3 12 2"/><path d="M12 10 C15 12 18 13 21 12"/><path d="M12 10 C10 13 8 16 6 19"/><line x1="12" y1="12" x2="12" y2="22"/>'),
+  light:    svg('<path d="M9 17 h6 M10 21 h4"/><path d="M12 3 a6 6 0 0 0 -4 10.5 c1 1 1 2 1 3.5 h6 c0 -1.5 0 -2.5 1 -3.5 A6 6 0 0 0 12 3 z"/>'),
+  fan:      svg('<circle cx="12" cy="12" r="1.5"/><path d="M12 10.5 C10 8 9 4 11 3 C13 2 13 7 12 10.5 z"/><path d="M13.3 12.8 C16 13 20 14 20 12 C20 10 15 10 13.3 12.8 z"/><path d="M10.7 12.8 C8 13 4 14 4 12 C4 10 9 10 10.7 12.8 z"/>'),
+  fridge:   svg('<rect x="6" y="3" width="12" height="18" rx="2"/><line x1="6" y1="10" x2="18" y2="10"/><line x1="9" y1="6" x2="9" y2="8"/><line x1="9" y1="13" x2="9" y2="16"/>'),
+  computer: svg('<rect x="3" y="4" width="18" height="12" rx="1.5"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/>'),
+  cut:      svg('<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><line x1="8" y1="7.5" x2="20" y2="17"/><line x1="8" y1="16.5" x2="20" y2="7"/>'),
+  expand:   svg('<circle cx="12" cy="12" r="8"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>'),
+  steal:    svg('<path d="M12 3 V21"/><path d="M16 7 C16 5 8 5 8 9 C8 13 16 11 16 15 C16 19 8 19 8 17"/>'),
+  shut:     svg('<circle cx="12" cy="12" r="8"/><line x1="12" y1="3" x2="12" y2="12"/>'),
+  surge:    svg('<path d="M12 20 V4"/><path d="M6 10 L12 4 L18 10"/>')
+};
+
+// cap: how many connections a conductor tile may have (conductors only).
+const TYPES = {
+  hub:      { name: 'Hub',      icon: SYM.hub,      cost: 0, prod: 0, use: 0, pts: 0, conductor: true, cap: 4 },
+  wire:     { name: 'Wire',     icon: SYM.wire,     cost: 0, prod: 0, use: 0, pts: 0, conductor: true, cap: 2 },
+  adaptor:  { name: 'Adaptor',  icon: SYM.adaptor,  cost: 4, prod: 0, use: 0, pts: 0, conductor: true, cap: 8 },
+  battery:  { name: 'Battery',  icon: SYM.battery,  cost: 4, prod: 0, use: 0, pts: 0, battery: true },
+  solar:    { name: 'Solar',    icon: SYM.solar,    cost: 5, prod: 3, use: 0, pts: 0 },
+  wind:     { name: 'Wind',     icon: SYM.wind,     cost: 7, prod: 4, use: 0, pts: 0 },
+  light:    { name: 'Light',    icon: SYM.light,    cost: 2, prod: 0, use: 1, pts: 1 },
+  fan:      { name: 'Fan',      icon: SYM.fan,      cost: 3, prod: 0, use: 1, pts: 1 },
+  fridge:   { name: 'Fridge',   icon: SYM.fridge,   cost: 4, prod: 0, use: 2, pts: 2 },
+  computer: { name: 'Computer', icon: SYM.computer, cost: 5, prod: 0, use: 3, pts: 3 }
+};
+const BUILD_ORDER = ['wire', 'adaptor', 'battery', 'solar', 'wind', 'light', 'fan', 'fridge', 'computer'];
+
+const CARDS = {
+  cut:    { name: 'Power Cut',      icon: SYM.cut,    cost: 4, desc: 'Destroy an enemy wire. Parts beyond it go dark.' },
+  expand: { name: 'Wire Expansion', icon: SYM.expand, cost: 3, desc: 'Place a free wire next to your network.' },
+  steal:  { name: 'Steal Energy',   icon: SYM.steal,  cost: 2, desc: 'Take up to 3 energy from the richest rival.' },
+  shut:   { name: 'Shutdown',       icon: SYM.shut,   cost: 3, desc: 'Enemy appliance skips its next round of scoring.' },
+  surge:  { name: 'Surge',          icon: SYM.surge,  cost: 4, desc: 'Gain 6 energy right away.' }
+};
+const CARD_ORDER = ['cut', 'expand', 'steal', 'shut', 'surge'];
+
+const ABILITIES = {
+  solar: { name: 'Boost', cost: 2, gain: 3, cd: 3 },
+  wind:  { name: 'Gust',  cost: 3, gain: 4, cd: 2 }
+};
+
+let S = null;
+
+const SAVE_KEY = 'circut-save-v1';
+let history = [];   // snapshots taken before each action this turn (hot-seat only)
+let actionLog = []; // every accepted action this game, in order (used for replay and resync)
+let replaying = false;
+let muted = false;
+let audioCtx = null;
+let botBusy = false;
+const SESSION_KEY = 'circut-session-v1';
+let pendingRejoin = false;
+
+// Compares game state without the log or summary, so a rejected move is detected.
+function stateKey() {
+  return JSON.stringify(S, (k, v) => (k === 'log' || k === 'summary' ? undefined : v));
+}
+
+// Sound effects: short synthesized tones, no audio files needed.
+function sfx(kind) {
+  if (muted || replaying) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = {
+      place: [660, 0.07, 'triangle'], wire: [440, 0.05, 'sine'], card: [520, 0.14, 'square'],
+      ability: [880, 0.12, 'triangle'], end: [330, 0.09, 'sine'], round: [523, 0.25, 'triangle'],
+      error: [150, 0.14, 'sawtooth'], win: [784, 0.45, 'triangle']
+    };
+    const [freq, dur, wave] = notes[kind] || notes.place;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = wave;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* no audio available */ }
+}
+
+function batteriesOf(idx) {
+  const out = [];
+  S.cells.forEach(c => { if (c && c.owner === idx && isBattery(c.type)) out.push(c); });
+  return out;
+}
+// Affordable from the bank plus stored battery energy.
+function canAfford(cost) {
+  return S.players[S.turn].energy + storedOf(S.turn) >= cost;
+}
+function undo() {
+  if (S.online) { send({ type: 'undo' }); return; }
+  if (!history.length) return;
+  S = JSON.parse(history.pop());
+  render();
+}
+function saveGame() {
+  if (!S || S.online) return;
+  try {
+    if (S.over) localStorage.removeItem(SAVE_KEY);
+    else localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+  } catch (e) { /* storage unavailable: play without saving */ }
+}
+function hasSave() {
+  try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+}
+function resumeGame() {
+  try {
+    S = JSON.parse(localStorage.getItem(SAVE_KEY));
+    history = [];
+    hideOverlay();
+    render();
+  } catch (e) { showMenu(); }
+}
+
+function costTag(n) {
+  return `<span class="meta">${n}<span class="ico">${SYM.bolt}</span></span>`;
+}
+function neighbors(i) {
+  const r = Math.floor(i / N), c = i % N, out = [];
+  if (r > 0) out.push(i - N);
+  if (r < N - 1) out.push(i + N);
+  if (c > 0) out.push(i - 1);
+  if (c < N - 1) out.push(i + 1);
+  return out;
+}
+function rc(i) { return [Math.floor(i / N), i % N]; }
+function isConductor(t) { return TYPES[t].conductor === true; }
+function isBattery(t) { return TYPES[t].battery === true; }
+function isUser(t) { return TYPES[t].use > 0; }
+function isProducer(t) { return TYPES[t].prod > 0; }
+
+function liveSet(owner) {
+  const hub = S.hubs[owner];
+  const set = new Set([hub]);
+  const q = [hub];
+  while (q.length) {
+    const i = q.pop();
+    for (const n of neighbors(i)) {
+      const c = S.cells[n];
+      if (c && c.owner === owner && isConductor(c.type) && !set.has(n)) { set.add(n); q.push(n); }
+    }
+  }
+  return set;
+}
+// Wires and adaptors share a per-turn allowance and must sit near your own appliance or hub.
+function isWireSlot(key) { return key === 'wire' || key === 'adaptor'; }
+function nearOwn(i, owner) {
+  const [r, c] = rc(i);
+  const anchors = [S.hubs[owner]];
+  for (let j = 0; j < N * N; j++) {
+    const cell = S.cells[j];
+    if (cell && cell.owner === owner && isUser(cell.type)) anchors.push(j);
+  }
+  return anchors.some(a => {
+    const [ar, ac] = rc(a);
+    return Math.abs(ar - r) + Math.abs(ac - c) <= 2;
+  });
+}
+
+function isWireLike(type) { return type === 'wire' || type === 'adaptor'; }
+// Live wires touching an appliance. Two or more shut it off; each one gives territory.
+function liveWires(i, live) {
+  return neighbors(i).filter(n => live.has(n) && S.cells[n] && isWireLike(S.cells[n].type)).length;
+}
+function wireCount(i, owner) {
+  return neighbors(i).filter(n => S.cells[n] && S.cells[n].owner === owner && isWireLike(S.cells[n].type)).length;
+}
+
+function isConnected(i, live) { return neighbors(i).some(n => live.has(n)); }
+
+// Connections a tile has to its owner's other tiles.
+function linkCount(i, owner) {
+  return neighbors(i).filter(n => S.cells[n] && S.cells[n].owner === owner).length;
+}
+
+function withinTwoOfAppliance(i) {
+  const [r, c] = rc(i);
+  for (let j = 0; j < N * N; j++) {
+    const cell = S.cells[j];
+    if (!cell || !isUser(cell.type)) continue;
+    const [rr, cc] = rc(j);
+    if (Math.abs(rr - r) + Math.abs(cc - c) <= 2) return true;
+  }
+  return false;
+}
+
+// Full placement check for the current player.
+function canPlaceAt(i, key) {
+  if (S.cells[i]) return false;
+  const def = TYPES[key];
+  const owner = S.turn;
+  const live = liveSet(owner);
+  const nearAppliance = isUser(key) && withinTwoOfAppliance(i);
+  if (!(isConnected(i, live) || nearAppliance)) return false;
+  // Existing conductors next to this tile may not exceed their cap.
+  for (const n of neighbors(i)) {
+    const c = S.cells[n];
+    if (c && c.owner === owner && isConductor(c.type) && linkCount(n, owner) + 1 > TYPES[c.type].cap) return false;
+  }
+  // A new conductor may not link to more tiles than its own cap.
+  if (def.conductor && linkCount(i, owner) > def.cap) return false;
+  if (isWireSlot(key)) {
+    if (S.wiresThisTurn >= 4) return false;
+    if (!nearOwn(i, owner)) return false;
+  }
+  if (def.conductor) {
+    // Wires cannot touch enemy wires.
+    for (const n of neighbors(i)) {
+      const c = S.cells[n];
+      if (c && c.owner !== owner && isConductor(c.type)) return false;
+    }
+    // An appliance can take at most 4 wires.
+    for (const n of neighbors(i)) {
+      const c = S.cells[n];
+      if (c && c.owner === owner && isUser(c.type) && wireCount(n, owner) >= 4) return false;
+    }
+  }
+  return true;
+}
+
+function newCell(owner, type) {
+  return { owner, type, powered: false, cd: 0, off: 0, charge: 0 };
+}
+
+function newGame(count, code, bots, level) {
+  history = [];
+  actionLog = [];
+  S = {
+    room: code,
+    count,
+    bots: bots || null,
+    level: level || 'medium',
+    round: 1,
+    turn: 0,
+    acted: false,
+    wiresThisTurn: 0,
+    selected: null,
+    mode: null,
+    over: false,
+    hubs: HUB_SPOTS.slice(0, count),
+    cells: Array(N * N).fill(null),
+    players: OWNER_NAME.slice(0, count).map(name => ({ name, energy: 10, score: 0 })),
+    log: []
+  };
+  S.hubs.forEach((h, idx) => { S.cells[h] = newCell(idx, 'hub'); });
+  addLog(`Room ${code} started with ${count} players. ${S.players[0].name} goes first.`);
+  render();
+  maybeBot();
+}
+
+function addLog(msg) {
+  S.log.unshift(`R${S.round}: ${msg}`);
+  S.log = S.log.slice(0, 80);
+}
+
+function buy(i) {
+  const key = S.selected;
+  const p = S.players[S.turn];
+  const def = TYPES[key];
+  if (!canAfford(def.cost)) { addLog(`${p.name} can't afford ${def.name}.`); return; }
+  take(p, batteriesOf(S.turn), def.cost);
+  S.cells[i] = newCell(S.turn, key);
+  if (isWireSlot(key)) S.wiresThisTurn++;
+  else S.acted = true;
+  S.selected = null;
+  addLog(`${p.name} built ${def.name} for ${def.cost}.`);
+  render();
+}
+
+function selectBuild(key) {
+  if (S.over || (!isWireSlot(key) && S.acted) || (isWireSlot(key) && S.wiresThisTurn >= 4)) return;
+  if (!canAfford(TYPES[key].cost)) return;
+  S.mode = null;
+  S.selected = (S.selected === key) ? null : key;
+  render();
+}
+
+function richestRival() {
+  let best = null;
+  S.players.forEach((p, idx) => {
+    if (idx === S.turn) return;
+    if (!best || p.energy > best.p.energy) best = { p, idx };
+  });
+  return best;
+}
+
+function useCard(key) {
+  if (S.over || S.acted) return;
+  const p = S.players[S.turn];
+  const def = CARDS[key];
+  if (!canAfford(def.cost)) return;
+
+  if (key === 'surge') {
+    take(p, batteriesOf(S.turn), def.cost);
+    p.energy += 6;
+    S.acted = true;
+    S.mode = null;
+    S.selected = null;
+    addLog(`${p.name} used Surge (+6 energy).`);
+    render();
+    return;
+  }
+
+  if (key === 'steal') {
+    const rival = richestRival();
+    const amt = Math.min(3, rival.p.energy);
+    if (amt === 0) { addLog(`${p.name} tried to steal, but ${rival.p.name} has no energy.`); render(); return; }
+    take(p, batteriesOf(S.turn), def.cost);
+    p.energy += amt;
+    rival.p.energy -= amt;
+    S.acted = true;
+    S.mode = null;
+    S.selected = null;
+    addLog(`${p.name} stole ${amt} energy from ${rival.p.name}.`);
+    render();
+    return;
+  }
+  S.selected = null;
+  S.mode = (S.mode === key) ? null : key;
+  render();
+}
+
+function validTarget(i, key) {
+  const c = S.cells[i];
+  if (key === 'expand') return !c && canPlaceAt(i, 'wire');
+  if (!c) return false;
+  if (key === 'cut') return c.owner !== S.turn && c.type === 'wire';
+  if (key === 'shut') return c.owner !== S.turn && isUser(c.type);
+  return false;
+}
+
+function applyCard(i, key) {
+  const p = S.players[S.turn];
+  const def = CARDS[key];
+  if (!canAfford(def.cost)) { S.mode = null; render(); return; }
+  take(p, batteriesOf(S.turn), def.cost);
+  S.acted = true;
+  S.mode = null;
+  if (key === 'cut') {
+    const owner = S.cells[i].owner;
+    S.cells[i] = null;
+    addLog(`${p.name} cut a wire belonging to ${S.players[owner].name}.`);
+  } else if (key === 'shut') {
+    S.cells[i].off = 1;
+    addLog(`${p.name} shut down an enemy ${TYPES[S.cells[i].type].name}.`);
+  } else if (key === 'expand') {
+    S.cells[i] = newCell(S.turn, 'wire');
+    S.wiresThisTurn++;
+    addLog(`${p.name} expanded a wire.`);
+  }
+  render();
+}
+
+function useAbility(i) {
+  if (S.over) return;
+  const c = S.cells[i];
+  const p = S.players[S.turn];
+  const ab = ABILITIES[c.type];
+  if (!ab || c.owner !== S.turn || c.cd > 0 || !canAfford(ab.cost)) return;
+  if (!isConnected(i, liveSet(S.turn))) return;
+  take(p, batteriesOf(S.turn), ab.cost);
+  p.energy += ab.gain;
+  c.cd = ab.cd;
+  addLog(`${p.name} used ${ab.name} on ${TYPES[c.type].name} (+${ab.gain}, -${ab.cost}).`);
+  render();
+}
+
+function onTile(i) {
+  if (S.over) return;
+  if (S.mode) {
+    if (validTarget(i, S.mode)) dispatch({ type: 'target', i, key: S.mode });
+    return;
+  }
+  if (S.selected && canPlaceAt(i, S.selected)) dispatch({ type: 'build', i, key: S.selected });
+}
+
+function endTurn() {
+  if (S.over) return;
+  S.selected = null;
+  S.mode = null;
+  S.acted = false;
+  S.wiresThisTurn = 0;
+  const last = S.turn === S.count - 1;
+  if (last) {
+    resolveRound();
+    if (S.round >= MAX_ROUNDS) { endGame(); return; }
+    const finished = S.round;
+    S.round++;
+    showSummary(finished);
+  }
+  S.turn = (S.turn + 1) % S.count;
+  render();
+}
+
+// Battery helpers: a player's usable energy is the bank plus charge in connected batteries.
+function available(p, bats) {
+  return p.energy + bats.reduce((s, c) => s + c.charge, 0);
+}
+function take(p, bats, amt) {
+  const fromBank = Math.min(p.energy, amt);
+  p.energy -= fromBank;
+  amt -= fromBank;
+  for (const c of bats) {
+    if (amt <= 0) break;
+    const u = Math.min(c.charge, amt);
+    c.charge -= u;
+    amt -= u;
+  }
+}
+function spend(p, bats, amt) {
+  if (available(p, bats) < amt) return false;
+  take(p, bats, amt);
+  return true;
+}
+
+function resolveRound() {
+  S.summary = [];
+  S.players.forEach((p, idx) => {
+    const live = liveSet(idx);
+    const owned = [];
+    S.cells.forEach((c, i) => { if (c && c.owner === idx) owned.push(i); });
+
+    let prod = 0, use = 0, gained = 0, offCount = 0, terr = 0;
+    const users = [], bats = [];
+    owned.forEach(i => {
+      const c = S.cells[i];
+      if (isConductor(c.type)) return;
+      c.powered = false;
+      if (!isConnected(i, live)) {
+        if (isUser(c.type)) offCount++;
+        return;
+      }
+      if (isBattery(c.type)) bats.push(c);
+      if (isProducer(c.type)) prod += TYPES[c.type].prod;
+      if (isUser(c.type)) {
+        const lw = liveWires(i, live);
+        terr += lw;
+        if (lw >= 2) { offCount++; c.powered = false; }   // shorted by 2+ wires
+        else users.push(c);
+      }
+    });
+
+    p.energy += prod;
+
+    // Upkeep: extra appliances, taken from bank first, then batteries.
+    const upkeep = Math.max(0, users.length - UPKEEP_FREE_APPLIANCES);
+    take(p, bats, Math.min(upkeep, available(p, bats)));
+
+    users.forEach(c => {
+      const def = TYPES[c.type];
+      if (c.off > 0) { c.off--; offCount++; return; }
+      if (spend(p, bats, def.use)) {
+        c.powered = true;
+        gained += def.pts;
+        use += def.use;
+      } else {
+        offCount++;
+      }
+    });
+
+    // Leftover bank energy charges connected batteries.
+    bats.forEach(c => {
+      const add = Math.min(BATTERY_CAP - c.charge, p.energy);
+      c.charge += add;
+      p.energy -= add;
+    });
+
+    owned.forEach(i => { const c = S.cells[i]; if (c.cd > 0) c.cd--; });
+
+    p.score += gained + terr;
+    S.summary.push({ name: p.name, idx, prod, use, upkeep, gained, offCount, terr });
+    addLog(`${p.name}: +${prod} energy, -${use} used, -${upkeep} upkeep, +${gained} pts, +${terr} territory${offCount ? `, ${offCount} appliance(s) off` : ''}.`);
+  });
+}
+
+function storedOf(idx) {
+  let total = 0;
+  S.cells.forEach(c => { if (c && c.owner === idx && isBattery(c.type)) total += c.charge; });
+  return total;
+}
+
+function endGame() {
+  S.over = true;
+  if (replaying) { render(); return; }
+  if (S.online) clearSession();
+  sfx('win');
+  const finals = S.players.map((p, idx) => {
+    const energy = p.energy + storedOf(idx);
+    return { name: p.name, pts: p.score, energy, total: p.score + Math.floor(energy / 3), idx };
+  });
+  finals.sort((a, b) => b.total - a.total);
+  const tied = finals.length > 1 && finals[0].total === finals[1].total;
+  const winner = tied ? "It's a tie!" : `${finals[0].name} wins!`;
+  document.getElementById('overlayBox').innerHTML = `
+    <h2>Game over</h2>
+    <p>${winner}</p>
+    ${finals.map(f => `<div class="status-row"><span><span class="dot ${OWNER_CLASS[f.idx]}"></span>${f.name}</span><span>${f.pts} pts + ${Math.floor(f.energy / 3)} = <strong>${f.total}</strong></span></div>`).join('')}
+    <p class="sub">Leftover energy (including batteries) counts 1 point per 3.</p>
+    <button class="ghost" id="replay">Replay game</button>
+    <button class="main" id="again">Back to menu</button>`;
+  showOverlay();
+  document.getElementById('again').onclick = showMenu;
+  document.getElementById('replay').onclick = replayGame;
+  render();
+}
+
+function showOverlay() { document.getElementById('overlay').style.display = 'flex'; }
+function hideOverlay() { document.getElementById('overlay').style.display = 'none'; }
+
+let menuCount = 2;
+let menuCode = makeCode();
+function makeCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return `CIRC-${s}`;
+}
+
+function showMenu() {
+  if (!S || S.over) menuCode = makeCode();
+  const box = document.getElementById('overlayBox');
+  box.innerHTML = `
+    <h2>CIRCUT</h2>
+    <div class="sub">Build the best power system.</div>
+    <div class="sub" style="margin-top:14px">Room code</div>
+    <div class="code-box">${menuCode}</div>
+    <div class="sub">Players</div>
+    <div class="choice-row">
+      <button data-count="2" class="${menuCount === 2 ? 'on' : ''}">2 players</button>
+      <button data-count="3" class="${menuCount === 3 ? 'on' : ''}">3 players</button>
+    </div>
+    <button class="main" id="startRoom">Start room</button>
+    ${hasSave() ? '<button class="ghost" id="resume">Resume saved game</button>' : ''}
+    <button class="ghost" id="online">Play online</button>
+    <button class="ghost" id="botMenu">Play vs computer</button>
+    <button class="ghost" id="howto">How to play</button>
+    <p class="sub" style="margin-top:12px">Hot-seat: players share this screen. Online rooms come later.</p>`;
+  box.querySelectorAll('[data-count]').forEach(b => {
+    b.onclick = () => { menuCount = Number(b.dataset.count); showMenu(); };
+  });
+  const rb = document.getElementById('resume');
+  if (rb) rb.onclick = resumeGame;
+  document.getElementById('howto').onclick = showHowTo;
+  document.getElementById('online').onclick = showOnlineMenu;
+  document.getElementById('botMenu').onclick = showBotMenu;
+  document.getElementById('startRoom').onclick = () => {
+    hideOverlay();
+    newGame(menuCount, menuCode);
+  };
+  showOverlay();
+}
+
+// Shapes per player so the owner reads without colour: square, triangle, circle.
+const OWNER_COLOR = ['#3aa0ff', '#ff6b6b', '#fbbf24'];
+const MARKS = ['<rect x="1" y="1" width="8" height="8"/>', '<polygon points="5,1 9,9 1,9"/>', '<circle cx="5" cy="5" r="4"/>'];
+function ownerMark(o, inline) {
+  return `<svg class="mark${inline ? ' inline' : ''}" viewBox="0 0 10 10" fill="currentColor" style="color:${OWNER_COLOR[o]}"><title>${OWNER_NAME[o]}</title>${MARKS[o]}</svg>`;
+}
+
+// A conductor is live if the hub reaches it; a part is connected if a live conductor touches it.
+function isLinked(i, live) {
+  return isConductor(S.cells[i].type) ? live.has(i) : isConnected(i, live);
+}
+
+function showTip(i, el) {
+  const c = S.cells[i];
+  const tip = document.getElementById('tip');
+  let html;
+  if (!c) {
+    html = '<b>Empty tile</b>';
+  } else {
+    const live = liveSet(c.owner);
+    const def = TYPES[c.type];
+    let status = '';
+    if (isConductor(c.type)) status = `${live.has(i) ? 'Live' : 'Cut off'} · links ${linkCount(i, c.owner)}/${def.cap}`;
+    else if (isBattery(c.type)) status = `Charge ${c.charge}/${BATTERY_CAP}`;
+    else if (isUser(c.type)) {
+      const lw = liveWires(i, live);
+      status = (c.powered ? 'Powered' : lw >= 2 ? 'Shorted by 2+ wires' : isConnected(i, live) ? 'Unpowered' : 'Not connected') + ` · ${lw} wire(s)`;
+    }
+    else if (isProducer(c.type)) status = isConnected(i, live) ? `Producing ${def.prod}/round` : 'Not connected';
+    const extras = [];
+    if (c.cd > 0) extras.push(`Cooldown ${c.cd} rd`);
+    if (c.off > 0) extras.push('Shut down next round');
+    html = `<b>${def.name}</b> · ${S.players[c.owner].name}<br>${status}${extras.length ? '<br>' + extras.join(' · ') : ''}`;
+  }
+  tip.innerHTML = html;
+  const r = el.getBoundingClientRect();
+  tip.style.left = (r.right + 10) + 'px';
+  tip.style.top = r.top + 'px';
+  tip.style.display = 'block';
+}
+function hideTip() { document.getElementById('tip').style.display = 'none'; }
+
+// Draw a line through each gap between two touching tiles that involve a conductor.
+// Solid when both ends are connected to the hub, dashed when cut off.
+function drawLinks() {
+  const lives = S.players.map((_, idx) => liveSet(idx));
+  const cx = i => 12 + (i % N) * 70 + 28;
+  const cy = i => 12 + Math.floor(i / N) * 70 + 28;
+  let out = '';
+  for (let i = 0; i < N * N; i++) {
+    const a = S.cells[i];
+    if (!a) continue;
+    for (const j of [i + 1, i + N]) {
+      if (j >= N * N) continue;
+      if (j === i + 1 && j % N === 0) continue;
+      const b = S.cells[j];
+      if (!b || b.owner !== a.owner) continue;
+      if (!isConductor(a.type) && !isConductor(b.type)) continue;
+      const live = lives[a.owner];
+      const on = isLinked(i, live) && isLinked(j, live);
+      const horiz = j === i + 1;
+      const x1 = horiz ? cx(i) + 28 : cx(i);
+      const y1 = horiz ? cy(i) : cy(i) + 28;
+      const x2 = horiz ? cx(j) - 28 : cx(j);
+      const y2 = horiz ? cy(j) : cy(j) - 28;
+      const style = on
+        ? `stroke="${OWNER_COLOR[a.owner]}" stroke-width="6" opacity=".85"`
+        : `stroke="${OWNER_COLOR[a.owner]}" stroke-width="3" stroke-dasharray="4 4" opacity=".35"`;
+      out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${style}/>`;
+    }
+  }
+  document.getElementById('links').innerHTML = out;
+}
+
+function showSummary(done) {
+  if (replaying) return;
+  sfx('round');
+  const rows = S.summary.map(s => `
+    <div class="status-row">
+      <span><span class="dot ${OWNER_CLASS[s.idx]}"></span>${s.name}</span>
+      <span>+${s.prod} / -${s.use} / -${s.upkeep} / +${s.gained} pts · +${s.terr} territory${s.offCount ? ` · ${s.offCount} off` : ''}</span>
+    </div>`).join('');
+  document.getElementById('overlayBox').innerHTML = `
+    <h2>Round ${done} summary</h2>
+    <div class="sum-note">Energy in / used / upkeep / points scored</div>
+    ${rows}
+    <button class="main" id="cont">Continue</button>`;
+  showOverlay();
+  document.getElementById('cont').onclick = hideOverlay;
+}
+
+function showHowTo() {
+  document.getElementById('overlayBox').innerHTML = `
+    <h2>How to play</h2>
+    <p><b>Goal:</b> after 15 rounds, the highest score wins. Points come from powered appliances, plus 1 point per 3 leftover energy.</p>
+    <p><b>Build:</b> spend energy on one build or card per turn. Wires are free and link tiles (2 links each), and adaptors link up to 8. Up to 4 wires can touch one appliance, but two or more shut it off. Each live wire touching an appliance gives 1 territory point. Wires cannot touch enemy wires. Parts only work when they touch a live wire or hub.</p>
+    <p><b>Appliances:</b> place them within 2 tiles of any appliance, or next to your network. Valid tiles glow green.</p>
+    <p><b>Sources:</b> Solar and Wind make energy each round. Their abilities give a quick boost, then they cool down.</p>
+    <p><b>Batteries:</b> store leftover energy and cover shortfalls.</p>
+    <p><b>Cards:</b> Power Cut, Wire Expansion, Steal Energy and Shutdown.</p>
+    <p><b>Reading the board:</b> solid lines are live connections, dashed lines are cut off. Hover any tile for details. Shapes show owners: square is Player 1, triangle is Player 2, circle is Player 3.</p>
+    <button class="main" id="back">Back</button>`;
+  showOverlay();
+  document.getElementById('back').onclick = showMenu;
+}
+
+// ---------- Online play ----------
+// Each action goes to the server, which relays it to everyone in the room.
+// Every client, including the sender, applies actions when they come back, so all copies stay in step.
+
+function dispatch(a) {
+  if (!S || S.over) return;
+  if (S.online) {
+    if (S.turn !== S.seat) return;
+    send({ type: 'action', action: a });
+    return;
+  }
+  applyAction(a);
+}
+
+function applyAction(a) {
+  if (!S.online && a.type !== 'end') history.push(JSON.stringify(S));
+  const before = stateKey();
+  if (!replaying) actionLog.push(a);
+  switch (a.type) {
+    case 'build':
+      if (canPlaceAt(a.i, a.key)) { S.selected = a.key; buy(a.i); }
+      S.selected = null;
+      break;
+    case 'card':
+      useCard(a.key);
+      break;
+    case 'target':
+      if (validTarget(a.i, a.key)) { S.mode = a.key; applyCard(a.i, a.key); }
+      break;
+    case 'ability':
+      useAbility(a.i);
+      break;
+    case 'end':
+      history = [];
+      endTurn();
+      break;
+  }
+  const kind = { build: a.key === 'wire' ? 'wire' : 'place', card: 'card', target: 'card', ability: 'ability', end: 'end' }[a.type];
+  sfx(stateKey() === before ? 'error' : kind);
+  render();
+  maybeBot();
+}
+
+// ---------- Computer opponents ----------
+// Easy plays at random. Medium builds sensibly. Hard also avoids shorting,
+// uses source abilities and shuts down the strongest enemy appliance.
+function maybeBot() {
+  if (!S || S.over || replaying || S.online || !S.bots || !S.bots[S.turn] || botBusy) return;
+  botBusy = true;
+  setTimeout(() => {
+    botBusy = false;
+    if (S && !S.over && S.bots && S.bots[S.turn]) botTurn();
+  }, 650);
+}
+
+function botShopOk(key) {
+  const def = TYPES[key];
+  return canAfford(def.cost) && !S.over && (isWireSlot(key) ? S.wiresThisTurn < 4 : !S.acted);
+}
+
+function botScore(i, key, me, level) {
+  const def = TYPES[key];
+  const live = liveSet(me);
+  let s = 0;
+  if (level === 'easy') return Math.random();
+  if (def.prod) s += 3 * def.prod;
+  if (isUser(key)) {
+    s += def.pts * 2 - def.use * 0.5;
+    const adjWires = neighbors(i).filter(n => S.cells[n] && S.cells[n].owner === me && isWireLike(S.cells[n].type) && live.has(n)).length;
+    if (level === 'hard' && adjWires >= 1) s -= 4;           // a second wire would short it
+    if (S.players[me].energy < def.cost + 3) s -= 1;          // keep a little for upkeep
+  }
+  if (isWireSlot(key)) {
+    const touchingApp = neighbors(i).filter(n => S.cells[n] && S.cells[n].owner === me && isUser(S.cells[n].type));
+    touchingApp.forEach(n => {
+      const lw = liveWires(n, live);
+      if (lw === 0) s += 4;                                    // connects a dark appliance
+      else if (level === 'hard') s -= 3;                       // would short it
+    });
+    if (!touchingApp.length) s += 0.5;
+  }
+  if (def.battery) s += S.players[me].energy > 8 ? 0 : 1;
+  // Parts use up wire links. Avoid choking a wire or hub that is nearly full,
+  // and favour wires that open new empty tiles to grow into.
+  const jam = neighbors(i).filter(n => S.cells[n] && S.cells[n].owner === me && isConductor(S.cells[n].type)
+    && linkCount(n, me) >= TYPES[S.cells[n].type].cap - 1).length;
+  if (!isWireSlot(key)) s -= 3 * jam;
+  if (isWireSlot(key)) s += 0.5 * neighbors(i).filter(n => !S.cells[n]).length;
+  return s;
+}
+
+function botBuild(me, level) {
+  let best = null;
+  for (const key of BUILD_ORDER) {
+    if (!botShopOk(key)) continue;
+    for (let i = 0; i < N * N; i++) {
+      if (!canPlaceAt(i, key)) continue;
+      const score = botScore(i, key, me, level);
+      if (!best || score > best.score) best = { score, i, key };
+    }
+  }
+  return best && best.score > -2 ? best : null;
+}
+
+function botTurn() {
+  if (!S || S.over || !S.bots || !S.bots[S.turn]) return;
+  const me = S.turn;
+  const level = S.level || 'medium';
+  if (level !== 'easy') {
+    S.cells.forEach((c, i) => {
+      if (!c || c.owner !== me || !ABILITIES[c.type]) return;
+      const ab = ABILITIES[c.type];
+      if (c.cd === 0 && canAfford(ab.cost) && isConnected(i, liveSet(me))) dispatch({ type: 'ability', i });
+    });
+  }
+  for (let guard = 0; guard < 10 && S.turn === me && !S.over; guard++) {
+    const best = botBuild(me, level);
+    if (!best) break;
+    dispatch({ type: 'build', i: best.i, key: best.key });
+  }
+  if (level === 'hard' && S.turn === me && !S.over && !S.acted && canAfford(CARDS.shut.cost)) {
+    let target = -1, bestPts = -1;
+    S.cells.forEach((c, i) => {
+      if (c && c.owner !== me && isUser(c.type) && TYPES[c.type].pts > bestPts) { target = i; bestPts = TYPES[c.type].pts; }
+    });
+    if (target >= 0) dispatch({ type: 'target', i: target, key: 'shut' });
+  }
+  if (S.turn === me && !S.over) dispatch({ type: 'end' });
+}
+
+// ---------- Replay ----------
+function replayGame() {
+  const saved = actionLog.slice();
+  const count = S.count, code = S.room, bots = S.bots, level = S.level;
+  replaying = true;
+  newGame(count, code, null, level);
+  hideOverlay();
+  let k = 0;
+  const step = () => {
+    if (k >= saved.length) {
+      replaying = false;
+      actionLog = saved;
+      S.bots = bots;
+      endGame();
+      return;
+    }
+    applyAction(saved[k++]);
+    setTimeout(step, 220);
+  };
+  step();
+}
+
+// ---------- Saved online sessions (for reconnecting after a refresh) ----------
+function saveSession(m) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ code: m.room, seat: m.seat, token: m.token, count: m.count })); } catch (e) { /* storage unavailable */ }
+}
+function clearSession() {
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ }
+}
+function tryRejoin() {
+  let sess = null;
+  try { sess = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { sess = null; }
+  if (!sess || !sess.token) return;
+  pendingRejoin = true;
+  document.getElementById('overlayBox').innerHTML = `
+    <h2>CIRCUT</h2>
+    <p>Reconnecting to room ${sess.code}…</p>
+    <button class="ghost" id="abandon">Leave</button>`;
+  showOverlay();
+  document.getElementById('abandon').onclick = () => { pendingRejoin = false; clearSession(); showMenu(); };
+  connectWS(() => send({ type: 'rejoin', code: sess.code, token: sess.token }));
+}
+
+// ---------- Play vs computer menu ----------
+let botLevel = 'medium', botCount = 2;
+function showBotMenu() {
+  const box = document.getElementById('overlayBox');
+  box.innerHTML = `
+    <h2>Vs computer</h2>
+    <div class="sub">Players (you are Player 1)</div>
+    <div class="choice-row">
+      <button data-bc="2" class="${botCount === 2 ? 'on' : ''}">2 players</button>
+      <button data-bc="3" class="${botCount === 3 ? 'on' : ''}">3 players</button>
+    </div>
+    <div class="sub">Computer difficulty</div>
+    <div class="choice-row">
+      ${['easy', 'medium', 'hard'].map(l => `<button data-bl="${l}" class="${botLevel === l ? 'on' : ''}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}
+    </div>
+    <button class="main" id="startBot">Start game</button>
+    <button class="ghost" id="backBot">Back</button>`;
+  box.querySelectorAll('[data-bc]').forEach(b => { b.onclick = () => { botCount = Number(b.dataset.bc); showBotMenu(); }; });
+  box.querySelectorAll('[data-bl]').forEach(b => { b.onclick = () => { botLevel = b.dataset.bl; showBotMenu(); }; });
+  document.getElementById('startBot').onclick = () => {
+    hideOverlay();
+    const bots = Array.from({ length: botCount }, (_, i) => i > 0);
+    newGame(botCount, makeCode(), bots, botLevel);
+  };
+  document.getElementById('backBot').onclick = showMenu;
+  showOverlay();
+}
+
+let ws = null;
+function connectWS(onOpen) {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = onOpen;
+  ws.onmessage = e => handleMsg(JSON.parse(e.data));
+  ws.onclose = () => { ws = null; setStatus('Disconnected from server.'); };
+}
+function withWS(fn) {
+  if (ws && ws.readyState === 1) fn();
+  else connectWS(fn);
+}
+function send(msg) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+function setStatus(text) {
+  const el = document.getElementById('onlineStatus');
+  if (el) el.textContent = text;
+}
+
+function handleMsg(m) {
+  switch (m.type) {
+    case 'waiting':
+      setStatus(`Waiting for players ${m.have}/${m.need}${m.room ? ` · Room ${m.room}` : ''}`);
+      break;
+    case 'start':
+      pendingRejoin = false;
+      saveSession(m);
+      newGame(m.count, m.room);
+      S.online = true;
+      S.seat = m.seat;
+      hideOverlay();
+      addLog(`Online. You are ${OWNER_NAME[m.seat]}.`);
+      render();
+      break;
+    case 'action':
+      applyAction(m.action);
+      break;
+    case 'left':
+      clearSession();
+      showNote('Your opponent left the room.');
+      break;
+    case 'resync': {
+      const seat = S.seat, count = S.count, code = S.room;
+      replaying = true;
+      newGame(count, code);
+      S.online = true;
+      S.seat = seat;
+      m.log.forEach(e => applyAction(e.action));
+      replaying = false;
+      actionLog = m.log.map(e => e.action);
+      render();
+      break;
+    }
+    case 'away':
+      addLog(`${OWNER_NAME[m.seat]} disconnected. Waiting for them to rejoin.`);
+      render();
+      break;
+    case 'back':
+      addLog(`${OWNER_NAME[m.seat]} rejoined.`);
+      render();
+      break;
+    case 'error':
+      if (pendingRejoin) { pendingRejoin = false; clearSession(); showNote(m.msg); }
+      setStatus(m.msg);
+      break;
+  }
+}
+
+function showNote(msg) {
+  document.getElementById('overlayBox').innerHTML = `
+    <h2>CIRCUT</h2>
+    <p>${msg}</p>
+    <button class="main" id="ok">Back to menu</button>`;
+  showOverlay();
+  document.getElementById('ok').onclick = showMenu;
+}
+
+function showOnlineMenu() {
+  document.getElementById('overlayBox').innerHTML = `
+    <h2>Play online</h2>
+    <div class="sub">Quick match</div>
+    <div class="choice-row">
+      <button data-q="2">2 players</button>
+      <button data-q="3">3 players</button>
+    </div>
+    <div class="sub">Private room</div>
+    <div class="choice-row">
+      <button data-c="2">Create 2p</button>
+      <button data-c="3">Create 3p</button>
+    </div>
+    <div class="choice-row" style="gap:6px">
+      <input id="joinCode" placeholder="Room code" maxlength="9" style="flex:1;padding:10px;border-radius:8px;border:1px solid #334;background:#0b1119;color:#e6edf3;text-transform:uppercase">
+      <button id="joinBtn" style="flex:0 0 auto">Join</button>
+    </div>
+    <div class="sub" id="onlineStatus" style="min-height:20px"></div>
+    <button class="ghost" id="backMenu">Back</button>`;
+  document.querySelectorAll('[data-q]').forEach(b => {
+    b.onclick = () => withWS(() => send({ type: 'queue', count: Number(b.dataset.q) }));
+  });
+  document.querySelectorAll('[data-c]').forEach(b => {
+    b.onclick = () => withWS(() => send({ type: 'create', count: Number(b.dataset.c) }));
+  });
+  document.getElementById('joinBtn').onclick = () => {
+    const code = document.getElementById('joinCode').value.trim();
+    withWS(() => send({ type: 'join', code }));
+  };
+  document.getElementById('backMenu').onclick = showMenu;
+  showOverlay();
+}
+
+function render() {
+  const p = S.players[S.turn];
+  const live = liveSet(S.turn);
+
+  // Room bar
+  const roomBar = document.getElementById('roomBar');
+  roomBar.innerHTML = `
+    <span class="code">${S.room}</span>
+    <span class="chip">${S.count} players</span>
+    <span class="chip">Round ${S.round}/${MAX_ROUNDS}</span>
+    <span class="chip">${S.over ? 'Finished' : `${p.name} to play`}</span>
+    ${S.online ? `<span class="chip">You: ${OWNER_NAME[S.seat]}</span>` : ''}
+    <button id="leave">Leave</button>`;
+  document.getElementById('leave').onclick = showMenu;
+
+  // Board
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (let i = 0; i < N * N; i++) {
+    const cell = S.cells[i];
+    const div = document.createElement('div');
+    div.className = 'tile';
+    if (cell) {
+      div.classList.add(OWNER_CLASS[cell.owner]);
+      div.innerHTML = TYPES[cell.type].icon + ownerMark(cell.owner, false);
+      if (isUser(cell.type)) div.classList.add(cell.powered ? 'powered' : 'unpowered');
+      if (isBattery(cell.type)) div.insertAdjacentHTML('beforeend', `<span class="badge chbadge">${cell.charge}</span>`);
+      if (cell.cd > 0) div.insertAdjacentHTML('beforeend', `<span class="badge cdbadge">${cell.cd}</span>`);
+      if (cell.off > 0) div.insertAdjacentHTML('beforeend', `<span class="badge offbadge">off</span>`);
+      div.title = `${S.players[cell.owner].name}: ${TYPES[cell.type].name}`;
+    }
+    if (!S.over) {
+      if (S.mode && validTarget(i, S.mode)) {
+        div.classList.add(S.mode === 'expand' ? 'valid' : 'target');
+      } else if (!S.mode && S.selected && canPlaceAt(i, S.selected)) {
+        div.classList.add('valid');
+      }
+      div.onclick = () => onTile(i);
+    }
+    div.onmouseenter = () => showTip(i, div);
+    div.onmouseleave = hideTip;
+    board.appendChild(div);
+  }
+
+  document.getElementById('roundNum').textContent = `${S.round} / ${MAX_ROUNDS}`;
+  const badge = document.getElementById('turnBadge');
+  badge.textContent = `${p.name}'s turn`;
+  badge.className = `turn-badge ${OWNER_CLASS[S.turn]}`;
+
+  document.getElementById('bolt1').innerHTML = SYM.bolt;
+  document.getElementById('energy').textContent = p.energy;
+  document.getElementById('stored').textContent = storedOf(S.turn);
+
+  let prod = 0, use = 0, users = 0, terrP = 0;
+  S.cells.forEach((c, i) => {
+    if (!c || c.owner !== S.turn || isConductor(c.type) || isBattery(c.type)) return;
+    if (!isConnected(i, live)) return;
+    prod += TYPES[c.type].prod;
+    if (isUser(c.type)) {
+      terrP += liveWires(i, live);
+      if (liveWires(i, live) < 2) { use += TYPES[c.type].use; users++; }
+    }
+  });
+  document.getElementById('prod').textContent = prod;
+  document.getElementById('use').textContent = use;
+  document.getElementById('upkeep').textContent = Math.max(0, users - UPKEEP_FREE_APPLIANCES);
+  document.getElementById('terr').textContent = terrP;
+  document.getElementById('score').textContent = p.score;
+
+  // Players list
+  document.getElementById('players').innerHTML = S.players.map((pl, idx) => `
+    <div class="status-row ${idx === S.turn ? 'current' : ''}">
+      <span>${ownerMark(idx, true)}${pl.name}</span>
+      <span>${pl.energy}⚡ · ${pl.score} pts</span>
+    </div>`).join('');
+
+  // Shop
+  const shop = document.getElementById('shop');
+  shop.innerHTML = '';
+  BUILD_ORDER.forEach(key => {
+    const def = TYPES[key];
+    const ok = canAfford(def.cost) && !S.over && (isWireSlot(key) ? S.wiresThisTurn < 4 : !S.acted);
+    const el = document.createElement('div');
+    el.className = 'row-item' + (ok ? ' clickable' : ' disabled') + (S.selected === key ? ' selected' : '');
+    let rate = 'conducts';
+    if (def.prod) rate = `+${def.prod}/rd`;
+    else if (def.use) rate = `-${def.use}/rd · ${def.pts}pt`;
+    else if (def.battery) rate = `stores ${BATTERY_CAP}`;
+    else if (def.cap) rate = `${def.cap} links`;
+    el.innerHTML = `<span class="name"><span class="ico">${def.icon}</span>${def.name}</span>` +
+      `<span class="meta">${costTag(def.cost)}<span>${rate}</span></span>`;
+    if (ok) el.onclick = () => selectBuild(key);
+    shop.appendChild(el);
+  });
+
+  // Cards
+  const cards = document.getElementById('cards');
+  cards.innerHTML = '';
+  CARD_ORDER.forEach(key => {
+    const def = CARDS[key];
+    const ok = canAfford(def.cost) && !S.acted && !S.over;
+    const el = document.createElement('div');
+    el.className = 'row-item' + (ok ? ' clickable' : ' disabled') + (S.mode === key ? ' targeting' : '');
+    el.innerHTML = `<div><div class="name"><span class="ico">${def.icon}</span>${def.name}</div>` +
+      `<div class="desc">${def.desc}</div></div>` +
+      `<span class="meta">${costTag(def.cost)}</span>`;
+    if (ok) el.onclick = () => (key === 'steal' || key === 'surge' ? dispatch({ type: 'card', key }) : useCard(key));
+    cards.appendChild(el);
+  });
+
+  // Source abilities
+  const abil = document.getElementById('abilities');
+  abil.innerHTML = '';
+  const sources = [];
+  S.cells.forEach((c, i) => {
+    if (c && c.owner === S.turn && ABILITIES[c.type] && isConnected(i, live)) sources.push(i);
+  });
+  if (!sources.length) abil.innerHTML = '<div class="desc" style="color:#8b9bb0;font-size:12px">No connected sources yet.</div>';
+  sources.forEach(i => {
+    const c = S.cells[i];
+    const ab = ABILITIES[c.type];
+    const ready = c.cd === 0 && canAfford(ab.cost) && !S.over;
+    const el = document.createElement('div');
+    el.className = 'row-item';
+    el.innerHTML = `<div><div class="name"><span class="ico">${TYPES[c.type].icon}</span>${TYPES[c.type].name}: ${ab.name}</div>` +
+      `<div class="desc">+${ab.gain} for ${ab.cost} · cooldown ${ab.cd} rounds</div></div>` +
+      `<button class="mini-btn" ${ready ? '' : 'disabled'}>${c.cd > 0 ? `${c.cd} rd` : 'Use'}</button>`;
+    el.querySelector('button').onclick = () => dispatch({ type: 'ability', i });
+    abil.appendChild(el);
+  });
+
+  // Hint
+  const hint = document.getElementById('shopHint');
+  if (S.over) hint.textContent = 'Game over.';
+  else if (S.mode) hint.textContent = `${CARDS[S.mode].name}: click a ${S.mode === 'cut' ? 'red enemy wire' : S.mode === 'shut' ? 'red enemy appliance' : 'green empty tile'}. Click the card again to cancel.`;
+  else if (S.acted) hint.textContent = 'You acted this turn. End your turn.';
+  else if (S.selected) {
+    const extra = isUser(S.selected) ? ' Appliances can go anywhere within 2 tiles of an appliance, or touch your network.' : (isWireSlot(S.selected) ? ` Wires: ${4 - S.wiresThisTurn} left this turn. Place within 2 tiles of your own appliance or hub.` : ' Touch your network to place it.');
+    hint.textContent = `Click a green tile to place ${TYPES[S.selected].name}.${extra}`;
+  }
+  else hint.textContent = 'One build or card per turn. Source abilities are free to use.';
+
+  document.getElementById('log').innerHTML = S.log.map(l => `<div>${l}</div>`).join('');
+  drawLinks();
+  document.getElementById('undo').disabled = S.online ? S.turn !== S.seat : !history.length;
+  saveGame();
+}
+
+document.getElementById('endTurn').onclick = () => dispatch({ type: 'end' });
+document.getElementById('newGame').onclick = showMenu;
+document.getElementById('undo').onclick = undo;
+document.getElementById('mute').onclick = () => {
+  muted = !muted;
+  document.getElementById('mute').textContent = muted ? 'Sound: off' : 'Sound: on';
+};
+showMenu();
+tryRejoin();
+
+document.addEventListener('keydown', e => {
+  if (!S || document.getElementById('overlay').style.display === 'flex') return;
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') { S.selected = null; S.mode = null; render(); }
+  else if (e.key === 'Enter') dispatch({ type: 'end' });
+  else if (e.key === 'u' || e.key === 'U') undo();
+});
+</script>
+</body>
+</html>
